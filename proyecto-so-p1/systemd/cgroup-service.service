@@ -1,0 +1,46 @@
+# ============================================================================
+# P1 - Microservicio SO: Control de Recursos con cgroups v2
+# Instalación: sudo cp systemd/cgroup-service.service /etc/systemd/system/
+#              sudo systemctl daemon-reload && sudo systemctl enable --now cgroup-service
+# ============================================================================
+
+[Unit]
+Description=P1 - Microservicio SO Control de Recursos con cgroups v2 (Puertos 3005 y 3006)
+Documentation=https://github.com/241208-lab/proyecto-so-p1
+# Arranca cuando la red está disponible (el servicio escucha en TCP).
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Root es necesario para escribir en /sys/fs/cgroup.
+User=root
+WorkingDirectory=/opt/proyecto-so-p1/src
+ExecStart=/usr/bin/python3 /opt/proyecto-so-p1/src/app.py
+# Salida sin buffer para ver los logs en tiempo real con journalctl.
+Environment=PYTHONUNBUFFERED=1
+StandardOutput=journal
+StandardError=journal
+
+# Reinicio automático ante fallos (resiliencia del daemon).
+Restart=always
+RestartSec=2
+
+# --- Límites de cgroups v2 aplicados al propio daemon por systemd ---
+# El servicio de control también queda acotado: máx. 20 % de una CPU,
+# 128 MB de RAM y 64 tareas (protege al servidor si el daemon falla).
+CPUAccounting=yes
+CPUQuota=20%
+MemoryAccounting=yes
+MemoryMax=128M
+TasksMax=64
+
+# --- Endurecimiento (hardening) compatible con la escritura en cgroups ---
+# Nota: NO se usa ProtectControlGroups=yes porque dejaría /sys/fs/cgroup
+# en solo lectura y el servicio no podría aplicar límites.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
